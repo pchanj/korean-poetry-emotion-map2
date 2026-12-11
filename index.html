@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>⏱️ 몰입의 시간 — 표정 기반 스마트 집중 도우미</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://fastly.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#f2f0e9; --card:#fffdf7; --ink:#23282b; --muted:#6d767b; --line:#d9d2c3;
+  --accent:#2f6f5f; --accent-soft:#e2efe9;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Noto Sans KR',system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+.topbar{position:sticky;top:0;z-index:20;background:rgba(242,240,233,.95);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.topbar-inner{max-width:1180px;margin:0 auto;padding:13px 22px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:13px}
+.seal{width:44px;height:44px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;border-radius:10px}
+.brand h1{font-size:20px;font-weight:900}
+.brand p{font-size:12px;color:var(--muted)}
+.priv-chip{font-size:12px;color:var(--muted);background:var(--accent-soft);padding:7px 13px;border-radius:999px;border:1px solid #cfe2da}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 22px 50px}
+
+.tab-nav{display:flex;gap:8px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:13px;padding:8px;margin-bottom:20px}
+.tab-btn{font-family:inherit;font-size:13px;font-weight:600;padding:9px 16px;border:0;background:transparent;border-radius:9px;color:var(--muted);cursor:pointer}
+.tab-btn:hover{background:var(--accent-soft)}
+.tab-btn.on{background:var(--accent);color:#fff}
+
+.layout{display:grid;grid-template-columns:1fr 360px;gap:20px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 3px 0 rgba(35,40,43,.06)}
+.card h2{font-size:14px;font-weight:700;letter-spacing:.06em;color:var(--muted);margin-bottom:14px}
+.card h3{font-size:13px;color:var(--muted);margin:14px 0 8px;font-weight:700}
+.panel{display:none}
+.panel.active{display:block;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+.cam-stage{position:relative;background:#1d2326;border-radius:12px;overflow:hidden;aspect-ratio:4/3}
+.cam-stage video,.cam-stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam-stage canvas{transform:scaleX(-1)}
+.cam-idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#c9d2d4;font-size:13px;text-align:center;padding:20px}
+.cam-idle .big{font-size:34px}
+.state-row{display:flex;align-items:center;gap:12px;margin:14px 0 12px;flex-wrap:wrap}
+.badge{font-size:13px;font-weight:700;padding:6px 14px;border-radius:999px;color:#fff;white-space:nowrap}
+.badge.idle{background:#6d767b}.badge.focus{background:#2f6f5f}.badge.distracted{background:#b06a2c}
+.badge.tired{background:#7a5aa8}.badge.absent{background:#6d767b}.badge.manual{background:#4a6b8a}
+.state-text{font-size:13px}
+.ai-box{margin-top:12px;background:var(--accent-soft);border:1px solid #cfe2da;border-radius:12px;padding:13px 15px}
+.ai-head{font-size:12px;font-weight:700;color:var(--accent);margin-bottom:6px}
+.ai-text{font-size:13px;min-height:40px}
+.emo-list{margin-top:14px}
+.emo-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;margin-bottom:8px}
+.emo-dom{color:var(--accent)}
+.emo-row{display:grid;grid-template-columns:74px 1fr 46px;gap:10px;align-items:center;font-size:12px;margin:7px 0}
+.emo-track{height:9px;border-radius:99px;background:#eee8da;overflow:hidden}
+.emo-fill{height:100%;border-radius:99px;transition:width .25s}
+.emo-pct{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600}
+.va-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:12px}
+.va-chip{background:#f6f2e8;border-radius:9px;padding:7px 11px}
+.va-chip b{display:block;font-size:13px;margin-top:2px}
+.cam-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.manual-tags{display:none;gap:8px;margin-top:10px;flex-wrap:wrap}
+.manual-tags.show{display:flex}
+.sens{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:12px;color:var(--muted)}
+.sens input{flex:1;accent-color:var(--accent)}
+.sens span{min-width:42px;text-align:right;font-variant-numeric:tabular-nums}
+
+.btn{font-family:inherit;font-size:13px;padding:9px 16px;border:1px solid var(--line);background:#fff;border-radius:9px;cursor:pointer}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#275c4f}
+.btn.big{padding:12px 22px;font-size:14px;font-weight:700}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.chip{font-family:inherit;font-size:12px;padding:5px 11px;border:1px solid var(--line);background:#fff;border-radius:999px;cursor:pointer;color:var(--muted)}
+.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
+
+.timer-card{text-align:center}
+.mode-tabs{display:inline-flex;background:#eee8da;border-radius:10px;padding:4px;gap:4px;margin-bottom:18px}
+.mode{border:0;background:transparent;padding:8px 18px;border-radius:8px;font-family:inherit;font-size:13px;cursor:pointer;color:var(--muted)}
+.mode.on{background:var(--card);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.ring{position:relative;width:230px;height:230px;margin:0 auto 18px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:#e8e2d4;stroke-width:13}
+.ring-fg{fill:none;stroke:var(--accent);stroke-width:13;stroke-linecap:round;stroke-dasharray:603.19;stroke-dashoffset:0;transition:stroke-dashoffset .5s linear}
+.ring-inner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.digits{font-size:42px;font-weight:900;font-variant-numeric:tabular-nums}
+.time-sub{font-size:13px;color:var(--muted)}
+.timer-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.preset-row{display:flex;align-items:center;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:18px;font-size:12px;color:var(--muted)}
+.plabel{margin:0 6px 0 12px;font-weight:600}
+.break-panel{margin-top:18px;padding:16px;border:1px dashed var(--line);border-radius:12px;text-align:center;display:none}
+.break-panel.show{display:block}
+.break-art{height:150px;border-radius:10px;overflow:hidden;margin-bottom:10px}
+.break-art svg{width:100%;height:100%;display:block}
+.break-msg{font-size:13.5px;font-weight:600;color:var(--accent)}
+.break-sub{font-size:12px;color:var(--muted);margin-top:6px}
+
+.music-list{display:grid;gap:10px}
+.music-item{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:#f6f2e8;border-radius:11px;padding:12px 14px}
+.music-item .m-emoji{font-size:24px}
+.music-item b{display:block;font-size:13.5px}
+.music-item p{font-size:12px;color:var(--muted)}
+.music-item a{font-size:12px;color:var(--accent);text-decoration:none;font-weight:700;white-space:nowrap}
+.art-gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:8px}
+.art-thumb{border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.art-thumb svg{width:100%;height:90px;display:block}
+.art-thumb p{font-size:11.5px;color:var(--muted);padding:8px 10px}
+
+.hist-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat{background:#f6f2e8;border-radius:10px;padding:13px}
+.s-num{font-size:20px;font-weight:900;font-variant-numeric:tabular-nums}
+.s-label{font-size:11.5px;color:var(--muted);margin-top:2px}
+.hist-chart{position:relative;height:180px;margin-top:6px}
+.hist-list{margin-top:12px;font-size:12.5px}
+.hist-row{display:flex;justify-content:space-between;gap:10px;padding:7px 4px;border-bottom:1px dashed var(--line);color:var(--muted)}
+.hist-row b{color:var(--ink)}
+
+.api-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.api-row input{flex:1;min-width:220px;font-family:inherit;font-size:13px;padding:10px 13px;border:1px solid var(--line);border-radius:9px;background:#fff}
+.key-status{font-size:12px;font-weight:600}
+.api-help{font-size:12px;color:var(--muted);margin-top:12px;line-height:1.7}
+.privacy-list{margin-top:14px;font-size:12.5px;color:var(--muted);display:grid;gap:8px}
+
+.chat-card{position:sticky;top:78px;display:flex;flex-direction:column;min-height:560px}
+.chat-log{flex:1;min-height:360px;max-height:460px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.bubble{max-width:86%;padding:10px 14px;border-radius:14px;font-size:13.5px;line-height:1.6}
+.bubble.ai{background:#f1ece0;align-self:flex-start;border-bottom-left-radius:4px}
+.bubble.user{background:var(--accent);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+.chat-input-row{display:flex;gap:10px}
+.chat-input-row input{flex:1;font-family:inherit;font-size:13px;padding:10px 13px;border:1px solid var(--line);border-radius:9px}
+.ai-conn{font-size:11.5px;color:var(--muted);margin:-8px 0 10px}
+.ai-conn b{color:var(--accent)}
+.ai-conn.warn{color:#a8443c}
+.side-emo{border-top:1px dashed var(--line);margin-top:12px;padding-top:12px}
+.se-head{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:9px}
+.se-head b{color:var(--accent);font-size:13px}
+.se-row{display:grid;grid-template-columns:62px 1fr 38px;gap:8px;align-items:center;font-size:11.5px;margin:5px 0}
+.se-track{height:7px;border-radius:99px;background:#eee8da;overflow:hidden}
+.se-fill{height:100%;border-radius:99px;transition:width .3s}
+.se-pct{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600}
+.se-va{display:flex;gap:18px;margin-top:10px;font-size:11.5px;color:var(--muted)}
+.se-va b{display:block;font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums}
+.emo-manual{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.emo-manual .chip{text-align:center}
+.emo-manual .chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
+
+.foot-note{margin-top:22px;font-size:12px;color:#a8443c;border-top:1px dashed var(--line);padding-top:12px;line-height:1.7}
+@media (max-width:1000px){.layout{grid-template-columns:1fr}.chat-card{position:static;min-height:380px}.chat-log{max-height:300px}.hist-sum{grid-template-columns:1fr 1fr}.art-gallery{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="seal">⏱️</span>
+      <div>
+        <h1>몰입의 시간</h1>
+        <p>표정으로 읽고 AI가 공감하는 스마트 집중 도우미</p>
+      </div>
+    </div>
+    <span class="priv-chip">영상은 브라우저에서만 분석 · 저장하지 않음</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="tab-nav">
+    <button class="tab-btn on" data-tab="tab-face">😊 표정 인식</button>
+    <button class="tab-btn" data-tab="tab-timer">⏱️ 몰입 타이머</button>
+    <button class="tab-btn" data-tab="tab-recommend">🎵 휴식 추천</button>
+    <button class="tab-btn" data-tab="tab-history">📊 성장 기록</button>
+    <button class="tab-btn" data-tab="tab-settings">⚙️ 설정</button>
+  </nav>
+
+  <div class="layout">
+    <section>
+      <article id="tab-face" class="panel active card">
+        <h2>실시간 표정 · 감정 분석</h2>
+        <div class="cam-stage">
+          <video id="camVideo" playsinline muted></video>
+          <canvas id="camCanvas" width="640" height="480"></canvas>
+          <div id="camIdle" class="cam-idle">
+            <span class="big">📷</span>
+            <span>카메라 시작 전입니다</span>
+            <span>아래 버튼으로 얼굴 분석을 켜세요</span>
+          </div>
+        </div>
+        <div class="state-row">
+          <span id="stateBadge" class="badge idle">대기</span>
+          <span id="stateText" class="state-text">시작 버튼을 눌러 주세요.</span>
+        </div>
+        <div class="ai-box">
+          <div class="ai-head">🤍 AI 공감 메시지</div>
+          <div id="aiText" class="ai-text">키를 저장하면 지금 감지된 상태에 맞는 응원과 짧은 조언을 보내드려요.</div>
+        </div>
+        <div class="emo-list">
+          <div class="emo-head"><span>실시간 감정 확률</span><span id="emoDom" class="emo-dom">대기</span></div>
+          <div id="emoRows"></div>
+          <div class="va-row">
+            <div class="va-chip">Valence(긍정↔부정)<b id="emoV">0.00</b></div>
+            <div class="va-chip">Arousal(각성)<b id="emoA">0.00</b></div>
+            <div class="va-chip">상태 구간<b id="emoQuad">—</b></div>
+          </div>
+        </div>
+        <div class="cam-actions">
+          <button id="btnCam" class="btn primary">카메라 시작</button>
+          <button id="btnManual" class="btn">수동 모드</button>
+        </div>
+        <div class="manual-tags" id="manualTags">
+          <button class="chip on" id="btnMFocus">집중 중</button>
+          <button class="chip" id="btnMBreak">쉬는 중</button>
+        </div>
+        <h3>수동 감정 시연 (카메라 없이도 감정 지표가 바뀝니다)</h3>
+        <div class="emo-manual" id="emoManual">
+          <button class="chip" data-ei="0">😄 기쁨</button>
+          <button class="chip" data-ei="5">😌 평온</button>
+          <button class="chip" data-ei="4">😰 불안</button>
+          <button class="chip" data-ei="1">😢 슬픔</button>
+          <button class="chip" data-ei="2">😮 놀람</button>
+          <button class="chip" data-ei="3">😠 분노</button>
+        </div>
+        <label class="sens">감지 민감도
+          <input type="range" id="sens" min="0.5" max="2" step="0.1" value="1">
+          <span id="sensVal">1.0×</span>
+        </label>
+      </article>
+
+      <article id="tab-timer" class="panel card timer-card">
+        <h2 style="text-align:left">집중 · 휴식 타이머</h2>
+        <div class="mode-tabs">
+          <button id="tabFocus" class="mode on">집중 모드</button>
+          <button id="tabBreak" class="mode">휴식 모드</button>
+        </div>
+        <div class="ring">
+          <svg viewBox="0 0 220 220">
+            <circle class="ring-bg" cx="110" cy="110" r="96"></circle>
+            <circle id="ringFg" class="ring-fg" cx="110" cy="110" r="96"></circle>
+          </svg>
+          <div class="ring-inner">
+            <div id="timeDigits" class="digits">25:00</div>
+            <div id="timeSub" class="time-sub">준비</div>
+          </div>
+        </div>
+        <div class="timer-actions">
+          <button id="btnStart" class="btn primary big">시작</button>
+          <button id="btnPause" class="btn big" disabled>일시정지</button>
+          <button id="btnReset" class="btn big">다시</button>
+        </div>
+        <div class="preset-row">
+          <span class="plabel">집중</span>
+          <button class="chip" data-focus="15">15분</button>
+          <button class="chip on" data-focus="25">25분</button>
+          <button class="chip" data-focus="50">50분</button>
+          <span class="plabel">휴식</span>
+          <button class="chip" data-break="3">3분</button>
+          <button class="chip on" data-break="5">5분</button>
+          <button class="chip" data-break="10">10분</button>
+        </div>
+        <div class="break-panel" id="breakPanel">
+          <div class="break-art" id="breakArt"></div>
+          <div class="break-msg" id="breakMsg">잠시 숨을 고르고 편안하게 쉬어 주세요.</div>
+          <div class="break-sub">눈을 감고 4초 들이쉬고, 7초 참고, 8초 내쉬는 호흡을 따라해 보세요.</div>
+        </div>
+      </article>
+
+      <article id="tab-recommend" class="panel card">
+        <h2>집중 음악 · 휴식 힐링 추천</h2>
+        <h3>공부할 때 들어 볼 음악 (선택 사용)</h3>
+        <div class="music-list" id="musicList"></div>
+        <h3>휴식을 위한 힐링 그림</h3>
+        <div class="art-gallery" id="artGallery"></div>
+      </article>
+
+      <article id="tab-history" class="panel card">
+        <h2>날짜별 기록 · 성장 리포트</h2>
+        <div class="hist-sum">
+          <div class="stat"><div class="s-num" id="hsTotal">0분</div><div class="s-label">누적 집중</div></div>
+          <div class="stat"><div class="s-num" id="hsDays">0일</div><div class="s-label">활동한 날</div></div>
+          <div class="stat"><div class="s-num" id="hsStreak">0일</div><div class="s-label">연속 기록</div></div>
+          <div class="stat"><div class="s-num" id="hsBest">0분</div><div class="s-label">최고 하루</div></div>
+        </div>
+        <h3>최근 7일 집중 시간 (분)</h3>
+        <div class="hist-chart"><canvas id="histChart"></canvas></div>
+        <div class="hist-list" id="histList"></div>
+      </article>
+
+      <article id="tab-settings" class="panel card">
+        <h2>Gemini AI 공감 코치 연결</h2>
+        <div class="api-row">
+          <input type="password" id="apiKey" placeholder="Google AI Studio에서 발급받은 Gemini API 키를 입력하세요">
+          <button id="btnSaveKey" class="btn primary">키 저장</button>
+          <button id="btnDelKey" class="btn">키 지우기</button>
+          <span id="keyStatus" class="key-status">저장 안 됨</span>
+        </div>
+        <p class="api-help">발급: aistudio.google.com → Get API key → Create API key. 키는 이 기기 브라우저(localStorage)에만 저장되고 다른 서버로 전송되지 않으며, 과제 제출 전 입력칸을 비우고 제출하세요. 키가 없어도 표정 감지, 타이머, 기록 기능은 그대로 동작합니다.</p>
+        <div class="privacy-list">
+          <span>· 카메라 영상은 서버로 전송하지 않고 브라우저 메모리에서만 분석합니다.</span>
+          <span>· 집중 기록은 이 브라우저에 저장되며, 다른 기기와 자동으로 공유되지 않습니다.</span>
+          <span>· 본 도구는 심리 상담이나 의료 진단을 대체하지 않습니다.</span>
+        </div>
+      </article>
+    </section>
+
+    <aside class="card chat-card">
+      <h2>💬 AI와 이야기하기</h2>
+      <div id="aiConn" class="ai-conn">Gemini 키가 저장되지 않아 기본 공감 모드로 동작합니다.</div>
+      <div id="chatLog" class="chat-log">
+        <div class="bubble ai">안녕하세요! 지금 기분이나 이야기하고 싶은 내용이 있으면 적어 주세요. 감지된 감정과 함께 읽고 공감해 드릴게요.</div>
+      </div>
+      <div class="chat-input-row">
+        <input id="chatInput" placeholder="하고 싶은 말을 입력한 뒤 Enter…">
+        <button id="btnSendChat" class="btn primary">전송</button>
+      </div>
+      <div class="side-emo">
+        <div class="se-head"><span>감정 지표 (실시간)</span><b id="sideDom">—</b></div>
+        <div id="sideBars"></div>
+        <div class="se-va">
+          <span>Valence<b id="sideV">0.00</b></span>
+          <span>Arousal<b id="sideA">0.00</b></span>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <p class="foot-note">※ 표정 기반 감정 비율은 규칙 기반 추정값으로 정밀 심리 진단용이 아닙니다. 심각한 정서적 어려움이 있다면 전문가의 도움을 받으세요.</p>
+</main>
+
+<script>
+/* ========== 저장소 ========== */
+const $=id=>document.getElementById(id);
+const STORE_KEY='flowtime_v1',HIST_KEY='flowtime_history_v1';
+function today(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+function loadStore(){try{const s=JSON.parse(localStorage.getItem(STORE_KEY));if(s&&s.date===today())return s;}catch(e){}return{date:today(),focusSec:0,sessions:0,breaks:0,peakSec:0,samples:[]};}
+let store=loadStore();
+let history={};try{history=JSON.parse(localStorage.getItem(HIST_KEY))||{};}catch(e){}
+(function archiveOld(){if(store.date!==today()&&(store.focusSec>0||store.sessions>0)){history[store.date]={focusSec:store.focusSec,sessions:store.sessions,breaks:store.breaks,peakSec:store.peakSec};try{localStorage.setItem(HIST_KEY,JSON.stringify(history));}catch(e){}}})();
+function syncHistory(){const d=today();history[d]={focusSec:store.focusSec,sessions:store.sessions,breaks:store.breaks,peakSec:store.peakSec};try{localStorage.setItem(HIST_KEY,JSON.stringify(history));}catch(e){}}
+function saveStore(){try{localStorage.setItem(STORE_KEY,JSON.stringify(store));}catch(e){}syncHistory();}
+
+/* ========== 탭 전환 ========== */
+document.querySelectorAll('.tab-btn').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.tab-btn').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  $(b.dataset.tab).classList.add('active');
+  if(b.dataset.tab==='tab-history')renderHistory();
+}));
+
+/* ========== 타이머 ========== */
+const T={mode:'focus',focusMin:25,breakMin:5,remaining:25*60,running:false,accum:0,manual:false};
+const RING_LEN=603.19;
+const STATE_META={
+  focus:{label:'집중',cls:'focus',msg:'잘 집중되고 있어요. 현재 리듬을 이어가 보세요.'},
+  distracted:{label:'산만',cls:'distracted',msg:'시선이 자주 움직이는 것 같아요. 잠시 눈을 감고 깊게 숨을 들이마셔 보세요.'},
+  tired:{label:'피로',cls:'tired',msg:'눈과 얼굴이 피로해 보여요. 짧은 스트레칭 휴식을 권유해요.'},
+  absent:{label:'자리비움',cls:'absent',msg:'카메라에서 얼굴이 보이지 않아요.'},
+  break:{label:'휴식',cls:'manual',msg:'잘 쉬고 있어요. 호흡을 고르고 몸을 가볍게 풀어 보세요.'},
+  manual:{label:'수동',cls:'manual',msg:'수동 모드입니다.'},
+  idle:{label:'대기',cls:'idle',msg:'카메라를 켜거나 수동 모드를 시작해 보세요.'}
+};
+let rawState='idle',absentSince=0;
+function fmt(sec){const m=String(Math.floor(sec/60)).padStart(2,'0');const s=String(sec%60).padStart(2,'0');return m+':'+s;}
+function renderTimer(){
+  $('timeDigits').textContent=fmt(T.remaining);
+  const total=(T.mode==='focus'?T.focusMin:T.breakMin)*60;
+  const prog=total>0?1-T.remaining/total:0;
+  $('ringFg').style.strokeDashoffset=RING_LEN*(1-prog);
+  $('ringFg').style.stroke=T.mode==='focus'?'#2f6f5f':'#4a6b8a';
+  $('timeSub').textContent=T.mode==='focus'?(T.running?'집중 중':'집중 대기'):(T.running?'휴식 중':'휴식 대기');
+  $('tabFocus').classList.toggle('on',T.mode==='focus');
+  $('tabBreak').classList.toggle('on',T.mode==='break');
+  renderBreakArt(T.mode==='break'&&T.running);
+}
+function setMode(mode){T.mode=mode;T.remaining=(mode==='focus'?T.focusMin:T.breakMin)*60;renderTimer();}
+let audioCtx=null,state_sound=true;
+function chime(high){
+  if(!state_sound)return;
+  try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=high?880:520;g.gain.setValueAtTime(.0001,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.18,audioCtx.currentTime+.03);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.5);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.55);}catch(e){}
+}
+let tick=null;
+function tickOnce(){
+  if(!T.running)return;
+  if(T.mode==='focus'){
+    T.remaining--;T.accum++;store.focusSec++;
+    if(T.accum>store.peakSec)store.peakSec=T.accum;
+    if(T.remaining<=0){T.running=false;store.sessions++;store.breaks++;saveStore();chime(true);setMode('break');T.running=true;}
+  }else{
+    T.remaining--;
+    if(T.remaining<=0){T.running=false;chime(false);setMode('focus');}
+  }
+  saveStore();renderTimer();updateButtons();renderHistory();
+}
+function updateButtons(){$('btnStart').disabled=T.running;$('btnPause').disabled=!T.running;}
+
+/* ========== 카메라 · MediaPipe ========== */
+let stream=null,detector=null,camOn=false,raf=null;
+const hist={ear:[],yaw:[],pitch:[]};
+const video=$('camVideo'),cam=$('camCanvas'),ctx=cam.getContext('2d');
+async function ensureDetector(){
+  if(detector)return detector;
+  const vision=await import('https://fastly.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  const fileset=await vision.FilesetResolver.forVisionTasks('https://fastly.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  detector=await vision.FaceLandmarker.createFromOptions(fileset,{runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,minFaceDetectionConfidence:.5,minFacePresenceConfidence:.5,minTrackingConfidence:.5});
+  return detector;
+}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+function eyeAvg(lm){const le=(dist(lm[159],lm[145])+dist(lm[160],lm[144]))/(2*dist(lm[33],lm[133]));const re=(dist(lm[386],lm[374])+dist(lm[385],lm[373]))/(2*dist(lm[362],lm[263]));return(le+re)/2;}
+function headPose(lm){const ecx=(lm[33].x+lm[133].x+lm[362].x+lm[263].x)/4;const ecy=(lm[33].y+lm[133].y+lm[362].y+lm[263].y)/4;const io=dist(lm[33],lm[263])||1e-4;return{yaw:(lm[1].x-ecx)/io,pitch:(lm[1].y-ecy)/io};}
+function pushArr(a,v,n){a.push(v);if(a.length>n)a.shift();}
+const avg=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:0;
+const avgAbs=a=>a.length?a.reduce((s,v)=>s+Math.abs(v),0)/a.length:0;
+function analyze(lm){
+  if(!lm){pushArr(hist.ear,0,45);pushArr(hist.yaw,0,45);pushArr(hist.pitch,0,45);rawState='absent';decayEmo();return;}
+  const e=eyeAvg(lm),{yaw,pitch}=headPose(lm);
+  pushArr(hist.ear,e,45);pushArr(hist.yaw,yaw,45);pushArr(hist.pitch,pitch,45);
+  const s=parseFloat($('sens').value);
+  const blink=hist.ear.filter(v=>v<.18).length/hist.ear.length;
+  const meanEar=avg(hist.ear),meanYaw=avgAbs(hist.yaw),meanPitch=avg(hist.pitch);
+  let st='focus';
+  if(blink>.42/s||meanEar<.205/s||meanPitch>.20/s)st='tired';
+  else if(meanYaw>.23/s)st='distracted';
+  rawState=st;
+}
+function drawOverlay(lm){
+  ctx.clearRect(0,0,cam.width,cam.height);if(!lm)return;
+  ctx.fillStyle='rgba(47,111,95,.85)';
+  for(let i=0;i<lm.length;i+=12){const p=lm[i];ctx.beginPath();ctx.arc(p.x*cam.width,p.y*cam.height,1.6,0,Math.PI*2);ctx.fill();}
+}
+async function loop(){
+  if(!camOn)return;
+  if(video.readyState>=2&&detector){
+    try{const res=detector.detectForVideo(video,performance.now());const lm=res.faceLandmarks&&res.faceLandmarks[0];analyze(lm);drawOverlay(lm);const bs=res.faceBlendshapes&&res.faceBlendshapes[0];if(bs&&bs.categories)updateEmo(bs.categories);}catch(e){}
+  }
+  raf=requestAnimationFrame(loop);
+}
+async function startCam(){
+  $('camIdle').innerHTML='<span class="big">⏳</span><span>얼굴 분석 모델을 불러오는 중…</span><span>잠시만 기다려 주세요.</span>';
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'}});
+    video.srcObject=stream;await video.play();await ensureDetector();
+    camOn=true;$('camIdle').style.display='none';$('btnCam').textContent='카메라 끄기';loop();
+  }catch(e){
+    $('camIdle').innerHTML='<span class="big">⚠️</span><span>카메라 또는 얼굴 모델을 불러오지 못했어요.</span><span>아래 수동 감정 버튼을 누르면 감정 지표가 바뀌며 시연할 수 있습니다.</span>';
+    enableManual();
+  }
+}
+function stopCam(){
+  camOn=false;if(raf)cancelAnimationFrame(raf);
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  video.srcObject=null;$('camIdle').style.display='flex';$('btnCam').textContent='카메라 시작';rawState='idle';
+}
+function enableManual(){T.manual=true;$('manualTags').classList.add('show');rawState='manual';}
+function renderBadge(){
+  let key=rawState;
+  if(T.manual&&(rawState==='manual'||rawState==='focus'||rawState==='break'))key=T.manualTag||'manual';
+  const m=STATE_META[key]||STATE_META.idle;
+  const badge=$('stateBadge');badge.className='badge '+m.cls;badge.textContent=m.label;
+  $('stateText').textContent=m.msg;
+}
+
+/* ========== 감정 확률 ========== */
+const EMO=[
+ {k:'joy',name:'기쁨',emoji:'😄',v:.80,a:.45,c:'#e0a32e'},
+ {k:'sad',name:'슬픔',emoji:'😢',v:-.70,a:-.45,c:'#5b8def'},
+ {k:'surprise',name:'놀람',emoji:'😮',v:.15,a:.85,c:'#9b8cff'},
+ {k:'angry',name:'분노',emoji:'😠',v:-.75,a:.70,c:'#e06a5f'},
+ {k:'anxious',name:'불안',emoji:'😰',v:-.50,a:.55,c:'#d97a9e'},
+ {k:'calm',name:'평온',emoji:'😌',v:.15,a:-.40,c:'#2f8f6f'}
+];
+let emoProbs=[.08,.05,.05,.05,.07,.70],emoLastUI=0;
+function bsVal(cats,name){const m={};cats.forEach(c=>{m[c.categoryName]=c.score;});if(m[name]!=null)return m[name];const l=m[name+'Left'],r=m[name+'Right'];return l!=null?(l+(r==null?l:r))/2:0;}
+function emoTarget(cats){
+  const g=n=>bsVal(cats,n),cap=x=>Math.max(0,Math.min(1,x));
+  const smile=g('mouthSmile'),frown=g('mouthFrown'),jaw=g('jawOpen'),wide=g('eyeWide'),down=g('browDown'),inner=g('browInnerUp'),outer=g('browOuterUp'),squint=g('eyeSquint'),press=g('mouthPress');
+  return[.7*smile+.3*g('cheekSquint'),(.4*frown+.3*inner+.15*g('mouthShrugLower'))*(1-.8*cap(smile)),.3*inner+.3*outer+.3*wide+.25*jaw,(.45*down+.2*squint+.15*press)*(1-.6*cap(inner)),(.3*inner+.25*g('mouthStretch')+.25*wide+.2*down)*(1-.6*cap(smile)),Math.max(.05,.6*(1-cap(smile+frown+wide+down+inner+jaw)))];
+}
+function updateEmo(cats){const t=emoTarget(cats),z=t.map(x=>Math.exp(x*14-.4)),s=z.reduce((a,b)=>a+b,0);emoProbs=emoProbs.map((p,i)=>p+(z[i]/s-p)*.35);renderEmo();}
+function decayEmo(){emoProbs=emoProbs.map((p,i)=>p+((i===5?.82:.036)-p)*.08);renderEmo();}
+function renderEmo(force){
+  const now=performance.now();if(!force&&now-emoLastUI<250)return;emoLastUI=now;
+  $('emoRows').innerHTML=EMO.map((e,i)=>`<div class="emo-row"><span>${e.emoji} ${e.name}</span><div class="emo-track"><div class="emo-fill" style="width:${(emoProbs[i]*100).toFixed(1)}%;background:${e.c}"></div></div><span class="emo-pct">${Math.round(emoProbs[i]*100)}%</span></div>`).join('');
+  let top=0;emoProbs.forEach((p,i)=>{if(p>emoProbs[top])top=i;});
+  $('emoDom').textContent=EMO[top].emoji+' '+EMO[top].name+' '+Math.round(emoProbs[top]*100)+'%';
+  const v=emoProbs.reduce((s,p,i)=>s+p*EMO[i].v,0),a=emoProbs.reduce((s,p,i)=>s+p*EMO[i].a,0);
+  $('emoV').textContent=(v>=0?'+':'')+v.toFixed(2);$('emoA').textContent=(a>=0?'+':'')+a.toFixed(2);
+  let q='중립';if(Math.abs(v)>=.12||Math.abs(a)>=.12)q=v>=0&&a>=0?'활기·즐거움':v<0&&a>=0?'긴장·불안':v<0?'우울·지침':'평온·이완';
+  $('emoQuad').textContent=q;
+  renderSideEmo(top,v,a);
+}
+function dominantIdx(){let t=0;emoProbs.forEach((p,i)=>{if(p>emoProbs[t])t=i;});return t;}
+function dominantName(){return EMO[dominantIdx()];}
+function renderSideEmo(top,v,a){
+  $('sideDom').textContent=EMO[top].emoji+' '+EMO[top].name+' '+Math.round(emoProbs[top]*100)+'%';
+  $('sideBars').innerHTML=EMO.map((e,i)=>`<div class="se-row"><span>${e.emoji} ${e.name}</span><div class="se-track"><div class="se-fill" style="width:${(emoProbs[i]*100).toFixed(1)}%;background:${e.c}"></div></div><span class="se-pct">${Math.round(emoProbs[i]*100)}%</span></div>`).join('');
+  $('sideV').textContent=(v>=0?'+':'')+v.toFixed(2);
+  $('sideA').textContent=(a>=0?'+':'')+a.toFixed(2);
+}
+
+/* ========== Gemini AI ========== */
+const GEM_KEY='flowtime_gemini_key';
+let gemKey='';try{gemKey=localStorage.getItem(GEM_KEY)||'';}catch(e){}
+function refreshKeyStatus(){$('keyStatus').textContent=gemKey?'연결됨 · 브라우저에만 저장':'저장 안 됨 (기본 기능은 동작)';$('keyStatus').style.color=gemKey?'var(--accent)':'var(--muted)';}
+function setAiText(t){$('aiText').textContent=t;}
+const CAN_AI={focus:'잘 이어가고 있어요. 지금 이 리듬을 조금만 유지해 보세요.',distracted:'마음이 잠깐 다른 곳에 갔을 뿐이에요. 숨을 깊게 쉬고 다시 시작점을 붙잡아 보세요.',tired:'오늘 꽤 달렸어요. 잠시 눈을 내리고 어깨를 풀어 보세요.',break:'잘 쉬고 있어요. 이 호흡과 휴식이 다음 집중의 힘이 됩니다.',absent:'돌아오면 천천히 다시 시작해도 돼요.'};
+const STATE_KO={focus:'집중 중',distracted:'산만함',tired:'피로함',break:'휴식 중',absent:'자리 비움',idle:'대기'};
+function focusMinToday(){return Math.round(store.focusSec/60);}
+let gemStatus='nokey';
+function updateConn(){
+  const el=$('aiConn');if(!el)return;
+  if(!gemKey){el.className='ai-conn';el.textContent='Gemini 키가 저장되지 않아 기본 공감 모드로 동작합니다.';return;}
+  if(gemStatus==='ok'){el.className='ai-conn';el.innerHTML='Gemini 연결됨 · <b>실제 AI가 답변합니다</b>';}
+  else if(gemStatus==='fail'){el.className='ai-conn warn';el.textContent='키는 저장됐지만 호출 실패 — 키와 네트워크를 확인하세요. 지금은 기본 공감 모드로 응답합니다.';}
+  else{el.className='ai-conn';el.textContent='Gemini 키 저장됨 · 첫 대화로 연결 상태를 확인합니다.';}
+}
+async function gemini(prompt){
+  if(!gemKey)return null;
+  gemStatus='busy';updateConn();
+  for(const m of['gemini-2.0-flash','gemini-1.5-flash']){
+    try{
+      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(gemKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:.8,maxOutputTokens:220}})});
+      if(!r.ok)continue;
+      const j=await r.json();const txt=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[]).map(p=>p.text||'').join('');
+      if(txt.trim()){gemStatus='ok';updateConn();return txt.trim();}
+    }catch(e){}
+  }
+  gemStatus='fail';updateConn();return null;
+}
+function fallbackReply(text,emo,state){
+  const low=text.toLowerCase();let base='';
+  if(/힘들|지치|피곤|졸려|무기력|번아웃/.test(low))base='오늘 많이 지쳤구나. 억지로 붙잡지 말고 5분만 눈을 감고 쉬어 줘. 지금 느끼는 "'+emo.name+'"은 잠시 멈추라는 신호일 뿐이에요.';
+  else if(/불안|걱정|떨|긴장|못하겠|불면|걱정돼/.test(low))base='마음이 조급하네요. 숨을 4초 들이쉬고 6초 내쉬는 것을 세 번만 해 보세요. 한 걸음씩만 가도 충분히 잘하고 있어요.';
+  else if(/슬퍼|우울|눈물|외로|속상|마음이/.test(low))base='마음이 아픈 날이 있죠. 그 느낌을 그저 안아 주면 돼요. 오늘 자신을 다그치지 마세요, 지금도 충분히 노력하고 있어요.';
+  else if(/화|짜증|열받|빡|답답/.test(low))base='마음이 격해져 있네요. 자리에서 일어나 물 한 모금 마시고 어깨를 천천히 풀어 보세요. 감정이 가라앉은 뒤 다시 판단해도 늦지 않아요.';
+  else if(/기뻐|좋아|행복|신나|뿌듯|잘됐/.test(low))base='좋은 에너지네요! 이 기분을 지금 하는 일에 조금만 실어 보세요. 작은 성취가 차곡차곡 쌓일 거예요.';
+  else if(/안녕|반가워|하이|헬로/.test(low))base='안녕하세요! 지금은 "'+emo.name+'" 상태로 보여요. 무엇이든 편하게 말해 주세요, 같이 들어줄게요.';
+  else if(/고마워|감사|고맙/.test(low))base='저도 고마워요. 오늘 스스로를 돌보려는 그 마음이 정말 대단해요.';
+  else if(/집중|공부|안 돼|안돼|딴짓|산만|공부하기/.test(low))base='집중이 흔들리는 건 누구에게나 자연스러워요. 먼저 10분짜리 작은 목표만 잡아 보세요. 끝나면 스스로를 칭찬해 주는 것으로 리듬을 만들어 보세요.';
+  else base='지금 "'+emo.name+'" 느낌이신 것 같아요. 그 마음을 꺼내 준 것만으로도 의미가 있어요. 오늘 할 일을 하나만 정해서 가볍게 시작해 볼까요?';
+  if(state==='휴식 중')base+=' 지금은 휴식 모드이니 멈춰 있어도 괜찮아요.';
+  return base;
+}
+async function aiEmpathize(state){
+  if(!CAN_AI[state])return;
+  setAiText('AI가 지금 상태를 살펴보는 중…');
+  const emo=dominantName();
+  if(!gemKey){setAiText(CAN_AI[state]);return;}
+  const txt=await gemini('너는 따뜻한 대학생 집중 코치다. 사용자 상태 "'+STATE_KO[state]+'", 감정 '+emo.name+', 오늘 집중 약 '+focusMinToday()+'분. 한국어 2문장 이내, 공감하는 말투로 응원과 실천 팁 하나를 짧게 제시하라. 진단·의료 조언 금지. 이모지는 1개까지만.');
+  setAiText(txt||CAN_AI[state]);
+}
+let lastAiState='',lastAiAt=0;
+setInterval(()=>{
+  let s=T.mode==='break'?'break':(T.manual?(T.manualTag||'idle'):(camOn?rawState:'idle'));
+  if(s==='absent'||s==='idle')return;
+  if(s!==lastAiState&&Date.now()-lastAiAt>25000){lastAiState=s;lastAiAt=Date.now();aiEmpathize(s);}
+},4000);
+
+/* ========== 추천: 음악 · 힐링 그림 ========== */
+const MUSIC=[
+ {emoji:'🎧',name:'Lo-fi 힙합 비트',reason:'부드러운 비트가 딴짓거리를 줄여 줘요.',q:'lofi hip hop chill beats to study'},
+ {emoji:'🎹',name:'잔잔한 피아노·클래식',reason:'안정된 선율이 오랫동안 집중을 유지하게 해요.',q:'잔잔한 피아노 클래식 집중 음악'},
+ {emoji:'🌧️',name:'빗소리·백색소음',reason:'주변 잡음을 부드럽게 감싸 몰입을 돕습니다.',q:'rain white noise study 1 hour'},
+ {emoji:'🎷',name:'재즈·보사노바',reason:'가벼운 리듬이 지루함을 낮춰 줘요.',q:'bossanova jazz study background music'},
+ {emoji:'🧠',name:'알파파 바이노럴 비트',reason:'편안한 각성 보조 소리 (개인차가 있어요).',q:'alpha binaural beats focus'}
+];
+function renderMusic(){$('musicList').innerHTML=MUSIC.map(m=>`<div class="music-item"><span class="m-emoji">${m.emoji}</span><div><b>${m.name}</b><p>${m.reason}</p></div><a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(m.q)}">듣기 ↗</a></div>`).join('');}
+const ARTS=[
+ {name:'호수 새벽',msg:'물결은 천천히, 마음도 천천히 가라앉혀도 괜찮아요.',svg:'<svg viewBox="0 0 320 170" preserveAspectRatio="xMidYMid slice"><rect width="320" height="170" fill="#cfe8ef"/><circle cx="230" cy="46" r="22" fill="#fff4c2" opacity=".9"/><path d="M0 105 L70 62 L140 105 Z" fill="#9db8a8"/><path d="M120 105 L200 55 L280 105 Z" fill="#7fa293"/><rect y="105" width="320" height="65" fill="#a9cdd8"/><path d="M40 128 q20 -6 40 0 t40 0 t40 0 t40 0 t40 0" stroke="#7fb2c2" fill="none" stroke-width="2"/></svg>'},
+ {name:'노을 바다',msg:'하루 수고한 마음을 따뜻한 빛에 잠시 맡겨 보세요.',svg:'<svg viewBox="0 0 320 170" preserveAspectRatio="xMidYMid slice"><rect width="320" height="170" fill="#f8c9a0"/><circle cx="160" cy="108" r="34" fill="#ffd98a"/><rect y="118" width="320" height="52" fill="#e8957a"/><path d="M30 138 q30 -8 60 0 t60 0 t60 0 t60 0" stroke="#c9705c" fill="none" stroke-width="2"/></svg>'},
+ {name:'숲 그림자',msg:'나무처럼 천천히 숨을 고르면 어깨의 힘이 빠질 거예요.',svg:'<svg viewBox="0 0 320 170" preserveAspectRatio="xMidYMid slice"><rect width="320" height="170" fill="#cfe6cd"/><circle cx="80" cy="36" r="14" fill="#fff6c9"/><path d="M60 130 l22 -44 l22 44 Z" fill="#4f8a5b"/><path d="M150 130 l26 -58 l26 58 Z" fill="#3f7a4c"/><path d="M240 130 l20 -40 l20 40 Z" fill="#5b9868"/><rect y="130" width="320" height="40" fill="#7fb57c"/></svg>'}
+];
+function renderGallery(){$('artGallery').innerHTML=ARTS.map(a=>`<div class="art-thumb">${a.svg}<p><b>${a.name}</b> — ${a.msg}</p></div>`).join('');}
+let artShown=false,artIdx=-1;
+function renderBreakArt(on){
+  if(!on){if(artShown){artShown=false;$('breakArt').innerHTML='';$('breakPanel').classList.remove('show');}return;}
+  $('breakPanel').classList.add('show');
+  if(artShown)return;artShown=true;
+  let n;do{n=Math.floor(Math.random()*ARTS.length);}while(n===artIdx);artIdx=n;
+  $('breakArt').innerHTML=ARTS[artIdx].svg;$('breakMsg').textContent=ARTS[artIdx].msg;
+}
+
+/* ========== 성장 리포트 ========== */
+let histChart=null;
+function renderHistory(){
+  const entries=Object.entries(history).map(([d,v])=>({d,...v}));
+  entries.push({d:today(),focusSec:store.focusSec,sessions:store.sessions});
+  const active=entries.filter(e=>e.focusSec>0||e.sessions>0);
+  const totalSec=active.reduce((s,e)=>s+e.focusSec,0);
+  let streak=0;
+  for(let i=0;i<365;i++){const d=new Date();d.setDate(d.getDate()-i);const key=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();const e=key===today()?{focusSec:store.focusSec,sessions:store.sessions}:(history[key]||{focusSec:0,sessions:0});if(e.focusSec>0||e.sessions>0)streak++;else if(i===0)continue;else break;}
+  const best=active.reduce((m,e)=>Math.max(m,e.focusSec),0);
+  $('hsTotal').textContent=Math.round(totalSec/60)+'분';
+  $('hsDays').textContent=active.length+'일';
+  $('hsStreak').textContent=streak+'일';
+  $('hsBest').textContent=Math.round(best/60)+'분';
+  const days=[];
+  for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const key=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();const e=key===today()?{focusSec:store.focusSec,sessions:store.sessions}:(history[key]||{focusSec:0,sessions:0});days.push({label:(d.getMonth()+1)+'/'+d.getDate(),min:Math.round(e.focusSec/60),sessions:e.sessions||0});}
+  if(typeof Chart!=='undefined'){
+    if(!histChart){histChart=new Chart($('histChart'),{type:'bar',data:{labels:days.map(d=>d.label),datasets:[{data:days.map(d=>d.min),backgroundColor:'#2f6f5f',borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.y+'분 집중'}}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,grid:{color:'#eee8da'}}}}});}
+    else{histChart.data.labels=days.map(d=>d.label);histChart.data.datasets[0].data=days.map(d=>d.min);histChart.update('none');}
+    if(histChart)histChart.resize();
+  }
+  $('histList').innerHTML=days.slice().reverse().map(d=>`<div class="hist-row"><span>${d.label}</span><span><b>${d.min}분</b> · 세션 ${d.sessions}</span></div>`).join('');
+}
+
+/* ========== AI 채팅 ========== */
+function addBubble(text,who){const d=document.createElement('div');d.className='bubble '+who;d.textContent=text;$('chatLog').appendChild(d);$('chatLog').scrollTop=$('chatLog').scrollHeight;}
+async function sendChat(){
+  const text=$('chatInput').value.trim();if(!text)return;
+  addBubble(text,'user');$('chatInput').value='';addBubble('답변을 생각하고 있어요…','ai');
+  const emo=dominantName(),ei=dominantIdx();
+  const state=T.mode==='break'?'휴식 중':(T.manual?(T.manualTag||'대기'):(camOn?rawState:'대기'));
+  const ctx='감지 감정: '+emo.name+' '+Math.round(emoProbs[ei]*100)+'%, 집중 상태: '+(STATE_KO[state]||state)+', 오늘 집중 약 '+focusMinToday()+'분';
+  if(!gemKey){$('chatLog').lastChild.textContent=fallbackReply(text,emo,state);return;}
+  const txt=await gemini('너는 따뜻한 대학생 집중 코치이다. '+ctx+'. 사용자 말: "'+text+'". 공감하며 한국어 3문장 이내로 따뜻하게 답하고, 필요하면 작은 실천 팁 하나를 주라. 진단·의료 조언 금지. 이모지는 1개 이내.');
+  $('chatLog').lastChild.textContent=txt||fallbackReply(text,emo,state);
+}
+
+/* ========== 이벤트 ========== */
+$('btnCam').addEventListener('click',()=>{camOn?stopCam():startCam();});
+$('btnManual').addEventListener('click',()=>{enableManual();$('stateText').textContent=STATE_META.manual.msg;});
+$('btnMFocus').addEventListener('click',()=>{T.manualTag='focus';rawState='focus';$('btnMFocus').classList.add('on');$('btnMBreak').classList.remove('on');});
+$('btnMBreak').addEventListener('click',()=>{T.manualTag='break';rawState='break';$('btnMBreak').classList.add('on');$('btnMFocus').classList.remove('on');});
+$('sens').addEventListener('input',e=>$('sensVal').textContent=parseFloat(e.target.value).toFixed(1)+'×');
+$('btnStart').addEventListener('click',()=>{T.running=true;T.accum=0;tick=setInterval(tickOnce,1000);updateButtons();renderTimer();});
+$('btnPause').addEventListener('click',()=>{T.running=false;clearInterval(tick);updateButtons();renderTimer();});
+$('btnReset').addEventListener('click',()=>{T.running=false;clearInterval(tick);T.accum=0;setMode(T.mode);updateButtons();renderTimer();});
+$('tabFocus').addEventListener('click',()=>{T.running=false;clearInterval(tick);setMode('focus');updateButtons();});
+$('tabBreak').addEventListener('click',()=>{T.running=false;clearInterval(tick);setMode('break');updateButtons();});
+document.querySelectorAll('.chip[data-focus]').forEach(c=>c.addEventListener('click',()=>{document.querySelectorAll('.chip[data-focus]').forEach(x=>x.classList.remove('on'));c.classList.add('on');T.focusMin=+c.dataset.focus;if(T.mode==='focus'){T.remaining=T.focusMin*60;renderTimer();}}));
+document.querySelectorAll('.chip[data-break]').forEach(c=>c.addEventListener('click',()=>{document.querySelectorAll('.chip[data-break]').forEach(x=>x.classList.remove('on'));c.classList.add('on');T.breakMin=+c.dataset.break;if(T.mode==='break'){T.remaining=T.breakMin*60;renderTimer();}}));
+$('btnSaveKey').addEventListener('click',()=>{gemKey=$('apiKey').value.trim();gemStatus=gemKey?'pending':'nokey';try{localStorage.setItem(GEM_KEY,gemKey);}catch(e){}refreshKeyStatus();updateConn();setAiText(gemKey?'키가 저장되었어요. 지금 상태를 살펴 응원해 드릴게요.':'키가 저장되지 않았어요. 표정 분석과 타이머는 계속 동작합니다.');});
+$('btnDelKey').addEventListener('click',()=>{gemKey='';gemStatus='nokey';$('apiKey').value='';try{localStorage.removeItem(GEM_KEY);}catch(e){}refreshKeyStatus();updateConn();setAiText('저장된 키를 지웠어요. 표정 분석과 타이머는 계속 동작합니다.');});
+document.querySelectorAll('#emoManual .chip').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#emoManual .chip').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  const i=+b.dataset.ei;
+  emoProbs=emoProbs.map(()=>.072);emoProbs[i]=.568;
+  T.manual=true;$('manualTags').classList.add('show');
+  const map={0:'focus',5:'focus',4:'distracted',1:'tired',2:'distracted',3:'distracted'};
+  rawState=map[i];
+  renderEmo(true);renderBadge();
+  addBubble(EMO[i].emoji+' 지금 '+EMO[i].name+' 상태로 분석됐어요. 감정 지표를 함께 확인해 보세요.','ai');
+}));
+$('btnSendChat').addEventListener('click',sendChat);
+$('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat();});
+setInterval(()=>{if(camOn&&rawState==='absent'&&T.running&&T.mode==='focus'){absentSince++;if(absentSince>=4){T.running=false;clearInterval(tick);updateButtons();renderTimer();}}else absentSince=0;},1000);
+setInterval(renderBadge,500);
+
+/* 초기화 */
+renderTimer();renderEmo(true);renderMusic();renderGallery();renderHistory();refreshKeyStatus();updateConn();
+</script>
+</body>
+</html>
